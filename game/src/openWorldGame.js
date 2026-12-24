@@ -130,3 +130,5 @@ function draw(){
 let last=performance.now();
 function loop(now){update(Math.min(.05,(now-last)/1000));last=now;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
+
+// Lanternfall Vale v1.1 polish
