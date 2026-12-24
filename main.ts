@@ -21,3 +21,5 @@ const dossier = buildDossier(out, {
 });
 writeFileSync(join(out, 'dossier.json'), dossier);
 console.log('dossier.json written to', out);
+
+// v1.1
