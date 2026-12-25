@@ -1,34 +1,53 @@
-// Lanternfall Vale — a complete open-world courier adventure.
+// Lanternfall Vale — a complete open-world courier adventure. v2.0
 // Explore 6 districts on foot or by horse-cart, follow the golden route,
-// complete the 6-step Lantern Quest, collect star shards, talk to villagers.
-import {WORLD,districts,landmarks,questRoute,roads,trees,houses,npcs,collectibles} from './worldMap.js';
+// complete 6 main quests + 18 side quests, light 7 beacons, visit
+// 40 named landmarks, collect 30 star shards, talk to 12 villagers.
+import {WORLD,districts,landmarks,questRoute,sideQuests,beacons,roads,trees,houses,npcs,collectibles} from './worldMap.js';
 import {drawMinimapHud,drawQuestPanel,drawTitleBanner} from './minimapHud.js';
 
 const cv=document.getElementById('worldCanvas'),ctx=cv.getContext('2d');
 const params=new URLSearchParams(location.search);
 const shot=params.get('shot')||'';
 const player={x:660,y:1560,vx:0,vy:0,dir:1,riding:false,step:0};
-let quest=0,shards=0,started=shot!=='',won=false,time=0,message='Press ENTER to begin your journey';
+let quest=0,shards=0,started=shot!=='',won=false,wonAt=0,time=0,message='Press ENTER to begin your journey';
 const keys={};
 addEventListener('keydown',e=>{keys[e.key.toLowerCase()]=true;if(e.key==='Enter')started=true;
   if(e.key.toLowerCase()==='e')interact(); if(e.key.toLowerCase()==='m')mapOpen=!mapOpen;});
 addEventListener('keyup',e=>keys[e.key.toLowerCase()]=false);
 let mapOpen=shot==='map';
-if(shot==='lake'){player.x=1450;player.y=1650;quest=1;player.riding=true;shards=7}
-if(shot==='shrine'){player.x=2620;player.y=640;quest=4;player.riding=true;shards=18}
-if(shot==='map'){player.x=1750;player.y=900;quest=2;shards=12}
+const sideDone=()=>sideQuests.filter(q=>q.done).length;
+const beaconsLit=()=>beacons.filter(b=>b.lit).length;
+if(shot==='town'){quest=1;shards=5;sideQuests[1].done=sideQuests[2].done=true;beacons[0].lit=true}
+if(shot==='lake'){player.x=1450;player.y=1650;quest=1;player.riding=true;shards=7;
+  sideQuests.slice(0,5).forEach(q=>q.done=true);beacons[0].lit=beacons[1].lit=true}
+if(shot==='shrine'){player.x=2620;player.y=640;quest=4;player.riding=true;shards=18;
+  sideQuests.slice(0,11).forEach(q=>q.done=true);beacons.slice(0,5).forEach(b=>b.lit=true)}
+if(shot==='map'){player.x=1750;player.y=900;quest=2;shards=12;
+  sideQuests.slice(0,8).forEach(q=>q.done=true);beacons.slice(0,3).forEach(b=>b.lit=true)}
+if(shot)message='🏮 24 quests · 40 landmarks · 7 beacons — follow the golden route!';
 
+function completeSide(q){
+  q.done=true;
+  message='✉ Side quest done: '+q.name+'  ('+sideDone()+'/18)';
+}
+function lightBeacon(b){
+  b.lit=true;
+  message='🔥 '+b.name+' lit!  ('+beaconsLit()+'/7 beacons)';
+  if(beaconsLit()===7)message='🔥 All 7 beacons lit — the whole vale glows!';
+}
 function interact(){
   const target=questRoute[quest];
   if(target&&Math.hypot(player.x-target.x,player.y-target.y)<130){
     quest++;message=quest>=questRoute.length?'🎉 The vale is lit again! You win!':'✓ '+(questRoute[quest-1].name)+' complete!';
-    if(quest>=questRoute.length)won=true; return;
+    if(quest>=questRoute.length&&!won){won=true;wonAt=time} return;
   }
+  for(const b of beacons)if(!b.lit&&Math.hypot(player.x-b.x,player.y-b.y)<110){lightBeacon(b);return;}
+  for(const q of sideQuests)if(!q.done&&Math.hypot(player.x-q.x,player.y-q.y)<110){completeSide(q);return;}
   if(Math.hypot(player.x-680,player.y-1580)<90){player.riding=!player.riding;message=player.riding?'🐴 Riding the horse-cart — twice as fast!':'On foot again.';return;}
-  for(const n of npcs)if(Math.hypot(player.x-n.x,player.y-n.y)<80){message=n.name+': "Follow the golden route, courier!"';return;}
+  for(const n of npcs)if(Math.hypot(player.x-n.x,player.y-n.y)<80){message=n.name+': "'+n.line+'"';return;}
 }
 function update(dt){
-  time+=dt; if(!started||won)return;
+  time+=dt; if(!started)return;
   const sp=(player.riding?430:215)*dt; let dx=0,dy=0;
   if(keys['a']||keys['arrowleft'])dx-=sp; if(keys['d']||keys['arrowright'])dx+=sp;
   if(keys['w']||keys['arrowup'])dy-=sp; if(keys['s']||keys['arrowdown'])dy+=sp;
@@ -37,6 +56,8 @@ function update(dt){
   for(const c of collectibles)if(!c.taken&&Math.hypot(player.x-c.x,player.y-c.y)<42){c.taken=true;shards++;message='⭐ Star shard '+shards+'/30';}
   const t=questRoute[quest];
   if(t&&Math.hypot(player.x-t.x,player.y-t.y)<70)interact();
+  for(const b of beacons)if(!b.lit&&Math.hypot(player.x-b.x,player.y-b.y)<64)lightBeacon(b);
+  for(const q of sideQuests)if(!q.done&&Math.hypot(player.x-q.x,player.y-q.y)<64)completeSide(q);
 }
 function roundRect(x,y,w,h,r){ctx.beginPath();ctx.roundRect(x,y,w,h,r)}
 function drawWorld(camX,camY){
@@ -69,19 +90,39 @@ function drawWorld(camX,camY){
   // collectibles
   ctx.font='26px serif';ctx.textAlign='center';
   for(const c of collectibles)if(!c.taken)ctx.fillText('⭐',c.x-camX,c.y-camY+Math.sin(time*3+c.x)*4);
+  // side quest markers
+  for(const q of sideQuests){if(q.done)continue;const x=q.x-camX,y=q.y-camY;
+    if(x<-60||y<-60||x>1340||y>780)continue;
+    ctx.fillStyle='#1565c0';ctx.beginPath();ctx.arc(x+34,y-58+Math.sin(time*3+q.x)*4,15,0,7);ctx.fill();
+    ctx.strokeStyle='#fff';ctx.lineWidth=3;ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold 19px Georgia';ctx.fillText('!',x+34,y-51+Math.sin(time*3+q.x)*4);}
   // landmarks with name plates
-  for(const l of landmarks){const x=l.x-camX,y=l.y-camY;if(x<-160||y<-120||x>1440||y>840)continue;
-    ctx.fillStyle='rgba(255,255,255,.9)';roundRect(x-86,y-74,172,40,12);ctx.fill();
+  for(const l of landmarks){const x=l.x-camX,y=l.y-camY;if(x<-170||y<-120||x>1450||y>840)continue;
+    const w=Math.max(128,l.name.length*11+34);
+    ctx.fillStyle='rgba(255,255,255,.9)';roundRect(x-w/2,y-70,w,36,11);ctx.fill();
     ctx.strokeStyle=l.color;ctx.lineWidth=3;ctx.stroke();
-    ctx.fillStyle='#263238';ctx.font='bold 19px Georgia';ctx.fillText(l.icon+' '+l.name,x,y-47);
-    ctx.font='54px serif';ctx.fillText(l.icon,x,y+22);}
-  // quest beacon
+    ctx.fillStyle='#263238';ctx.font='bold 17px Georgia';ctx.fillText(l.icon+' '+l.name,x,y-46);
+    ctx.font='48px serif';ctx.fillText(l.icon,x,y+20);}
+  // beacons: stone plinth, flame when lit, dashed ring when not
+  for(const b of beacons){const x=b.x-camX,y=b.y-camY;if(x<-120||y<-140||x>1400||y>860)continue;
+    ctx.fillStyle='#78909c';roundRect(x-20,y+6,40,30,6);ctx.fill();
+    ctx.fillStyle='#546e7a';roundRect(x-13,y-22,26,30,5);ctx.fill();
+    if(b.lit){const f=1+Math.sin(time*6+b.x)*0.12;
+      ctx.font=Math.round(52*f)+'px serif';ctx.fillText('🔥',x,y-26);
+      ctx.fillStyle='rgba(255,167,38,.22)';ctx.beginPath();ctx.arc(x,y-40,64+Math.sin(time*4)*8,0,7);ctx.fill();}
+    else{ctx.font='38px serif';ctx.fillText('🕯️',x,y-26);
+      ctx.strokeStyle='rgba(255,202,40,.85)';ctx.lineWidth=3;ctx.setLineDash([8,8]);
+      ctx.beginPath();ctx.arc(x,y-6,52+Math.sin(time*3)*5,0,7);ctx.stroke();ctx.setLineDash([]);}
+    ctx.fillStyle='rgba(0,0,0,.65)';roundRect(x-82,y+40,164,24,8);ctx.fill();
+    ctx.fillStyle=b.lit?'#ffcc80':'#fff';ctx.font='bold 14px Georgia';
+    ctx.fillText((b.lit?'🔥 ':'🕯️ ')+b.name,x,y+57);}
+  // quest beacon marker
   const t=questRoute[quest];
   if(t){const x=t.x-camX,y=t.y-camY;const pulse=46+Math.sin(time*4)*10;
     ctx.strokeStyle='#ffca28';ctx.lineWidth=6;ctx.beginPath();ctx.arc(x,y,pulse,0,7);ctx.stroke();
     ctx.font='44px serif';ctx.fillText('🏮',x,y-70+Math.sin(time*3)*8);}
   // npcs
-  for(const n of npcs){const x=n.x-camX,y=n.y-camY;drawPerson(x,y,n.c,n.name);}
+  for(const n of npcs){const x=n.x-camX,y=n.y-camY;if(x<-90||y<-90||x>1370||y>810)continue;drawPerson(x,y,n.c,n.name);}
   // horse cart + player
   if(player.riding)drawHorseCart(player.x-camX,player.y-camY);
   drawPerson(player.x-camX,player.y-camY- (player.riding?34:0),'#d84315','YOU · Courier',true);
@@ -110,25 +151,27 @@ function draw(){
   const camX=Math.max(0,Math.min(WORLD.w-1280,player.x-640));
   const camY=Math.max(0,Math.min(WORLD.h-720,player.y-360));
   drawWorld(camX,camY);
-  drawTitleBanner(ctx,shards,player.riding);
-  drawQuestPanel(ctx,questRoute,quest,message);
-  drawMinimapHud(ctx,{WORLD,districts,landmarks,questRoute,player,quest,mapOpen});
+  if(!mapOpen){drawTitleBanner(ctx,{shards,riding:player.riding,sideDone:sideDone(),beaconsLit:beaconsLit()});
+  drawQuestPanel(ctx,{route:questRoute,quest,message,sideQuests,sideDone:sideDone(),beaconsLit:beaconsLit()});}
+  drawMinimapHud(ctx,{WORLD,districts,landmarks,questRoute,sideQuests,beacons,player,quest,mapOpen});
   if(!started){ctx.fillStyle='rgba(10,16,24,.72)';ctx.fillRect(0,0,1280,720);
     ctx.fillStyle='#ffe082';ctx.font='bold 76px Georgia';ctx.textAlign='center';
-    ctx.fillText('🏮 LANTERNFALL VALE',640,250);
+    ctx.fillText('🏮 LANTERNFALL VALE',640,230);
     ctx.fillStyle='#fff';ctx.font='30px Georgia';
-    ctx.fillText('An open-world courier adventure across 6 districts',640,315);
+    ctx.fillText('An open-world courier adventure across 6 districts',640,295);
     ctx.font='24px Georgia';
-    ctx.fillText('WASD / Arrows — walk      E — interact / ride horse-cart      M — world map',640,395);
-    ctx.fillText('Follow the golden route · Light 6 lanterns · Collect 30 star shards',640,440);
-    ctx.fillStyle='#ffca28';ctx.font='bold 34px Georgia';ctx.fillText('▶  Press ENTER to begin',640,540);}
-  if(won){ctx.fillStyle='rgba(20,14,0,.55)';ctx.fillRect(0,0,1280,720);
+    ctx.fillText('WASD / Arrows — walk      E — interact / ride horse-cart      M — world map',640,375);
+    ctx.fillText('6 main quests · 18 side quests · 7 beacons · 40 landmarks · 30 star shards',640,422);
+    ctx.fillStyle='#ffca28';ctx.font='bold 34px Georgia';ctx.fillText('▶  Press ENTER to begin',640,530);}
+  if(won&&time-wonAt<7){ctx.fillStyle='rgba(20,14,0,.55)';ctx.fillRect(0,0,1280,720);
     ctx.fillStyle='#ffe082';ctx.font='bold 72px Georgia';ctx.textAlign='center';
-    ctx.fillText('🎉 THE VALE IS LIT!',640,330);
-    ctx.fillStyle='#fff';ctx.font='30px Georgia';ctx.fillText('All 6 lanterns lit · ⭐ '+shards+'/30 shards',640,400);}
+    ctx.fillText('🎉 THE VALE IS LIT!',640,310);
+    ctx.fillStyle='#fff';ctx.font='30px Georgia';
+    ctx.fillText('Main quest complete · ✉ '+sideDone()+'/18 side quests · 🔥 '+beaconsLit()+'/7 beacons · ⭐ '+shards+'/30',640,382);
+    ctx.font='24px Georgia';ctx.fillText('Keep exploring — the vale is yours.',640,432);}
 }
 let last=performance.now();
 function loop(now){update(Math.min(.05,(now-last)/1000));last=now;draw();requestAnimationFrame(loop)}
 requestAnimationFrame(loop);
 
-// Lanternfall Vale v1.1 polish
+// Lanternfall Vale v2.0 — 24 quests, 40 landmarks, 7 beacons

@@ -1,10 +1,14 @@
 # Lanternfall Vale — Open World Courier
 
-A complete open-world game in the browser: explore 6 districts (town, lake,
-pinewood forest, snowy peaks, golden dunes, ancient ruins), follow the golden
-route ribbon across the world map, complete the 6-step Lantern Quest from
-Lantern Tower to the Dragon Shrine, ride the horse-cart to cross the vale
-twice as fast, talk to villagers, and collect 30 star shards.
+A complete open-world game in the browser (v2.0): explore 6 districts (town,
+lake, pinewood forest, snowy peaks, golden dunes, ancient ruins) with
+**40 named landmarks**, follow the golden route ribbon across the world map,
+and complete **24 quests** — the 6-step Lantern Quest from Lantern Tower to
+the Dragon Shrine plus 18 side quests (deliver flour, mend fisher nets, read
+the Sunken Library…). Light **7 beacons** scattered across the vale, ride
+the horse-cart to cross twice as fast, talk to 12 villagers, and collect
+30 star shards. The world map (M) marks every landmark, side quest and
+beacon; the HUD tracks main quests, side quests and beacons live.
 
 ## Run it
 
